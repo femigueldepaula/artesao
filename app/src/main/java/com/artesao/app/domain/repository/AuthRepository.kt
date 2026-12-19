@@ -13,5 +13,6 @@ interface AuthRepository {
     suspend fun temUsuarioCadastrado(): Boolean
     suspend fun cadastrar(nome: String, email: String, senha: String): AuthResult
     suspend fun entrar(email: String, senha: String): AuthResult
+    suspend fun redefinirSenha(email: String, novaSenha: String): AuthResult
     suspend fun sair()
 }

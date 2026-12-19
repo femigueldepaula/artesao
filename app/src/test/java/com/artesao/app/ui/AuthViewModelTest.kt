@@ -48,6 +48,17 @@ private class FakeAuthRepository : AuthRepository {
         return AuthResult.Sucesso(match.first)
     }
 
+    override suspend fun redefinirSenha(email: String, novaSenha: String): AuthResult {
+        val emailNorm = email.trim().lowercase()
+        if (!emailNorm.contains("@")) return AuthResult.Erro("Informe um e-mail válido")
+        if (novaSenha.length < 6) return AuthResult.Erro("A nova senha deve ter pelo menos 6 caracteres")
+        val idx = usuarios.indexOfFirst { it.first.email == emailNorm }
+        if (idx < 0) return AuthResult.Erro("Nenhuma conta encontrada com este e-mail neste aparelho")
+        val usuario = usuarios[idx].first
+        usuarios[idx] = usuario to novaSenha
+        return AuthResult.Sucesso(usuario)
+    }
+
     override suspend fun sair() {
         logado.value = null
     }
@@ -99,5 +110,54 @@ class AuthViewModelTest {
         viewModel.enviarFormulario()
         assertNull(viewModel.uiState.value.erroMensagem)
         assertEquals("vivi@atelie.com", viewModel.uiState.value.usuarioLogado?.email)
+    }
+
+    @Test
+    fun `permite redefinir senha localmente validando email e confirmacao sem apagar conta`() = runTest {
+        val repo = FakeAuthRepository()
+        repo.cadastrar("Ateliê da Vivi", "vivi@atelie.com", "123456")
+        repo.sair()
+
+        val viewModel = AuthViewModel(repo)
+        assertFalse(viewModel.uiState.value.modoCadastro)
+
+        viewModel.aoAlterarEmail("vivi@atelie.com")
+        viewModel.abrirRedefinirSenha()
+        assertTrue(viewModel.uiState.value.dialogoRedefinirSenhaAberto)
+        assertEquals("vivi@atelie.com", viewModel.uiState.value.emailRedefinicao)
+
+        // Senhas não conferem
+        viewModel.aoAlterarNovaSenhaRedefinicao("nova123")
+        viewModel.aoAlterarConfirmarNovaSenhaRedefinicao("outra123")
+        viewModel.confirmarRedefinirSenha()
+        assertNotNull(viewModel.uiState.value.erroRedefinicao)
+        assertTrue(viewModel.uiState.value.dialogoRedefinirSenhaAberto)
+
+        // E-mail não encontrado
+        viewModel.aoAlterarEmailRedefinicao("desconhecido@atelie.com")
+        viewModel.aoAlterarConfirmarNovaSenhaRedefinicao("nova123")
+        viewModel.confirmarRedefinirSenha()
+        assertNotNull(viewModel.uiState.value.erroRedefinicao)
+        assertTrue(viewModel.uiState.value.dialogoRedefinirSenhaAberto)
+
+        // Redefinição válida
+        viewModel.aoAlterarEmailRedefinicao("vivi@atelie.com")
+        viewModel.confirmarRedefinirSenha()
+        assertFalse(viewModel.uiState.value.dialogoRedefinirSenhaAberto)
+        assertNull(viewModel.uiState.value.erroRedefinicao)
+        assertNotNull(viewModel.uiState.value.sucessoMensagem)
+        assertEquals("vivi@atelie.com", viewModel.uiState.value.email)
+
+        // Senha antiga não entra mais
+        viewModel.aoAlterarSenha("123456")
+        viewModel.enviarFormulario()
+        assertNotNull(viewModel.uiState.value.erroMensagem)
+        assertNull(viewModel.uiState.value.usuarioLogado)
+
+        // Nova senha autentica corretamente
+        viewModel.aoAlterarSenha("nova123")
+        viewModel.enviarFormulario()
+        assertNull(viewModel.uiState.value.erroMensagem)
+        assertEquals("Ateliê da Vivi", viewModel.uiState.value.usuarioLogado?.nome)
     }
 }

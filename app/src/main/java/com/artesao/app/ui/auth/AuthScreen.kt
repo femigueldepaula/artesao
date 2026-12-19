@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,10 +72,17 @@ fun AuthScreen(
     aoAlterarSenha: (String) -> Unit,
     aoAlterarConfirmarSenha: (String) -> Unit,
     aoEnviar: () -> Unit,
+    aoAbrirRedefinirSenha: () -> Unit,
+    aoFecharRedefinirSenha: () -> Unit,
+    aoAlterarEmailRedefinicao: (String) -> Unit,
+    aoAlterarNovaSenhaRedefinicao: (String) -> Unit,
+    aoAlterarConfirmarNovaSenhaRedefinicao: (String) -> Unit,
+    aoConfirmarRedefinirSenha: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
     var senhaVisivel by remember { mutableStateOf(false) }
+    var confirmarSenhaVisivel by remember { mutableStateOf(false) }
 
     val gradientColors = if (isDark) {
         listOf(ResumoGradientStartDark, MaterialTheme.colorScheme.background)
@@ -200,6 +209,11 @@ fun AuthScreen(
                         placeholder = {
                             if (uiState.modoCadastro) Text("Mínimo 6 caracteres")
                         },
+                        supportingText = if (uiState.modoCadastro) {
+                            { Text("Use pelo menos 6 caracteres") }
+                        } else {
+                            null
+                        },
                         leadingIcon = {
                             Icon(imageVector = Icons.Default.Lock, contentDescription = null)
                         },
@@ -228,6 +242,24 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    if (!uiState.modoCadastro) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            TextButton(
+                                onClick = aoAbrirRedefinirSenha,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = "Esqueci minha senha",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
                     if (uiState.modoCadastro) {
                         OutlinedTextField(
                             value = uiState.confirmarSenha,
@@ -236,7 +268,23 @@ fun AuthScreen(
                             leadingIcon = {
                                 Icon(imageVector = Icons.Default.Lock, contentDescription = null)
                             },
-                            visualTransformation = if (senhaVisivel) {
+                            trailingIcon = {
+                                IconButton(onClick = { confirmarSenhaVisivel = !confirmarSenhaVisivel }) {
+                                    Icon(
+                                        imageVector = if (confirmarSenhaVisivel) {
+                                            Icons.Default.VisibilityOff
+                                        } else {
+                                            Icons.Default.Visibility
+                                        },
+                                        contentDescription = if (confirmarSenhaVisivel) {
+                                            "Ocultar confirmação de senha"
+                                        } else {
+                                            "Mostrar confirmação de senha"
+                                        }
+                                    )
+                                }
+                            },
+                            visualTransformation = if (confirmarSenhaVisivel) {
                                 VisualTransformation.None
                             } else {
                                 PasswordVisualTransformation()
@@ -248,6 +296,22 @@ fun AuthScreen(
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+
+                    uiState.sucessoMensagem?.let { sucesso ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = sucesso,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
                     }
 
                     uiState.erroMensagem?.let { erro ->
@@ -336,7 +400,7 @@ fun AuthScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Banco local offline com backup completo automático a cada alteração (Drive e E-mail).",
+                        text = "Funciona mesmo sem internet. Seus pedidos ficam salvos no aparelho com cópia para Drive ou e-mail.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -344,4 +408,174 @@ fun AuthScreen(
             }
         }
     }
+
+    if (uiState.dialogoRedefinirSenhaAberto) {
+        DialogoRedefinirSenhaLocal(
+            email = uiState.emailRedefinicao,
+            novaSenha = uiState.novaSenhaRedefinicao,
+            confirmarNovaSenha = uiState.confirmarNovaSenhaRedefinicao,
+            erroMensagem = uiState.erroRedefinicao,
+            processando = uiState.processandoRedefinicao,
+            aoAlterarEmail = aoAlterarEmailRedefinicao,
+            aoAlterarNovaSenha = aoAlterarNovaSenhaRedefinicao,
+            aoAlterarConfirmarNovaSenha = aoAlterarConfirmarNovaSenhaRedefinicao,
+            aoConfirmar = aoConfirmarRedefinirSenha,
+            aoFechar = aoFecharRedefinirSenha
+        )
+    }
+}
+
+@Composable
+private fun DialogoRedefinirSenhaLocal(
+    email: String,
+    novaSenha: String,
+    confirmarNovaSenha: String,
+    erroMensagem: String?,
+    processando: Boolean,
+    aoAlterarEmail: (String) -> Unit,
+    aoAlterarNovaSenha: (String) -> Unit,
+    aoAlterarConfirmarNovaSenha: (String) -> Unit,
+    aoConfirmar: () -> Unit,
+    aoFechar: () -> Unit
+) {
+    var novaSenhaVisivel by remember { mutableStateOf(false) }
+    var confirmarVisivel by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { if (!processando) aoFechar() },
+        title = {
+            Text(
+                text = "Redefinir senha",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Informe o e-mail da conta cadastrada neste aparelho e escolha uma nova senha. Seus dados continuam salvos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = aoAlterarEmail,
+                    label = { Text("E-mail cadastrado *") },
+                    placeholder = { Text("seuemail@exemplo.com") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = novaSenha,
+                    onValueChange = aoAlterarNovaSenha,
+                    label = { Text("Nova senha *") },
+                    supportingText = { Text("Use pelo menos 6 caracteres") },
+                    trailingIcon = {
+                        IconButton(onClick = { novaSenhaVisivel = !novaSenhaVisivel }) {
+                            Icon(
+                                imageVector = if (novaSenhaVisivel) {
+                                    Icons.Default.VisibilityOff
+                                } else {
+                                    Icons.Default.Visibility
+                                },
+                                contentDescription = if (novaSenhaVisivel) "Ocultar nova senha" else "Mostrar nova senha"
+                            )
+                        }
+                    },
+                    visualTransformation = if (novaSenhaVisivel) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = confirmarNovaSenha,
+                    onValueChange = aoAlterarConfirmarNovaSenha,
+                    label = { Text("Confirmar nova senha *") },
+                    trailingIcon = {
+                        IconButton(onClick = { confirmarVisivel = !confirmarVisivel }) {
+                            Icon(
+                                imageVector = if (confirmarVisivel) {
+                                    Icons.Default.VisibilityOff
+                                } else {
+                                    Icons.Default.Visibility
+                                },
+                                contentDescription = if (confirmarVisivel) {
+                                    "Ocultar confirmação de nova senha"
+                                } else {
+                                    "Mostrar confirmação de nova senha"
+                                }
+                            )
+                        }
+                    },
+                    visualTransformation = if (confirmarVisivel) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                erroMensagem?.let { erro ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = erro,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = aoConfirmar,
+                enabled = !processando
+            ) {
+                if (processando) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Text("Salvar nova senha")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = aoFechar,
+                enabled = !processando
+            ) {
+                Text("Cancelar")
+            }
+        }
+    )
 }

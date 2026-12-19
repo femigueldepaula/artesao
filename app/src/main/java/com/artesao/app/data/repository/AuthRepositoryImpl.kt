@@ -94,6 +94,28 @@ class AuthRepositoryImpl(
         return AuthResult.Sucesso(usuario.toDomain())
     }
 
+    override suspend fun redefinirSenha(email: String, novaSenha: String): AuthResult {
+        val emailNormalizado = email.trim().lowercase()
+        if (!EMAIL_REGEX.matches(emailNormalizado)) {
+            return AuthResult.Erro("Informe um e-mail válido")
+        }
+        if (novaSenha.length < 6) {
+            return AuthResult.Erro("A nova senha deve ter pelo menos 6 caracteres")
+        }
+
+        val usuario = usuarioDao.buscarPorEmail(emailNormalizado)
+            ?: return AuthResult.Erro("Nenhuma conta encontrada com este e-mail neste aparelho")
+
+        val salt = PasswordHasher.gerarSalt()
+        val hash = PasswordHasher.gerarHash(novaSenha, salt)
+        usuarioDao.atualizarSenha(
+            id = usuario.id,
+            senhaHash = hash,
+            senhaSalt = salt
+        )
+        return AuthResult.Sucesso(usuario.toDomain())
+    }
+
     override suspend fun sair() {
         prefs.edit().remove(KEY_USER_ID).apply()
         usuarioLogadoId.value = -1L

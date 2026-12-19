@@ -24,4 +24,7 @@ interface UsuarioDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun inserir(usuario: UsuarioEntity): Long
+
+    @Query("UPDATE usuarios SET senha_hash = :senhaHash, senha_salt = :senhaSalt WHERE id = :id")
+    suspend fun atualizarSenha(id: Long, senhaHash: String, senhaSalt: String)
 }

@@ -1,8 +1,8 @@
 # Proposta de Melhoria de UX/UI & Plano de Implementação — Aplicativo **Artesão**
 
-> **Referências:** `docs/UX_BRIEFING.md`, capturas atuais (`docs/ux-screenshots/01_pedidos.png` a `06_seletor_produtos.png`) e conceito visual aprovado (`docs/ux-concepts/opcao2_atelie_ameixa_rose.jpg`).
-> **Público-alvo:** Artesã independente usando Android (Jetpack Compose + Material Design 3, 100% offline com Room v3).
-> **Status atual:** **Fases 1, 2 e 3 (toda a evolução funcional, fluxos, polimentos e tipografia) concluídas e aprovadas** → **Próxima etapa pronta para desenvolvimento: Fase 4 (Aplicação do Novo Tema Visual "Ameixa & Rosé")**.
+> **Referências:** `docs/UX_BRIEFING.md`, capturas atuais (`docs/ux-screenshots/01_pedidos.png` a `08b_config_backup_inferior.png`), conceito visual aprovado (`docs/ux-concepts/opcao2_atelie_ameixa_rose.jpg`) e revisão da v1 (`docs/UX_REVIEW_V1_RESULT.md`).
+> **Público-alvo:** Artesã independente usando Android (Jetpack Compose + Material Design 3, 100% offline com Room v4).
+> **Status atual:** **Fases 1, 2, 3, 4 e polimentos UX da `v1.0.1` concluídos e aprovados** — pronto para testes reais com a artesã.
 
 ---
 
@@ -13,7 +13,9 @@
 | **Fase 1** | Quick Wins: rodapé fixo no modal, contraste dos cards, busca em 1 linha, pluralização, máscara de telefone e menu `⋮` | **Concluída** |
 | **Fase 2** | Produtividade no ateliê: novo card de pedido, WhatsApp com resumo, busca/ordenação por entrega, contadores nos filtros, `SnackbarHost`, avatares com iniciais e filtros de categoria | **Concluída** |
 | **Fase 3** | Polimentos + Escalabilidade + Tipografia: stepper leve (`36.dp` em alvo `48.dp`), atalho WhatsApp em Clientes, FAB retrátil, `SeletorClienteDialog` (com `+ Novo cliente` inline), `SeletorProdutosDialog` (busca, categoria e `- / +`), atalhos de data, edição pontual de preço unitário e fontes offline `Fraunces` + `Plus Jakarta Sans` (`tnum`) | **Concluída** |
-| **Fase 4** | **Aplicação do Novo Tema Visual "Ameixa & Rosé" (Light + Dark + Template Boutique em todas as telas e diálogos)** | **Próxima (Implementar agora)** |
+| **Fase 4** | Aplicação do Novo Tema Visual "Ameixa & Rosé" (Light + Dark + Template Boutique em todas as telas e diálogos) | **Concluída** |
+| **v1.0.0** | Fluxos de Autenticação (Login/Cadastro local) e Backup Automático (snapshots locais, Google Drive SAF, E-mail e Restauração `.json`) | **Concluída** |
+| **v1.0.1** | Polimentos UX pós-revisão (`docs/UX_REVIEW_V1_RESULT.md`): botões em 1 linha, altura do modal Novo Cliente inline, prefixo `R$` em Personalizar preço, microcopy humanizada, selo `Não conectado` em pêssego, olho em `Confirmar senha`, `Esqueci minha senha` local e confirmação ao sair | **Concluída e Aprovada** |
 
 ---
 
@@ -66,26 +68,26 @@ Aplicar o mesmo par de cores tanto no selo clicável do card quanto no estado se
 
 ---
 
-## 3. Especificação da Fase 4 — PRÓXIMA A IMPLEMENTAR
+## 3. Especificação da Fase 4 — Concluída
 
 > **Objetivo:** Trocar a paleta Terracota/Linho pelo tema aprovado **Ameixa & Rosé** (`docs/ux-concepts/opcao2_atelie_ameixa_rose.jpg`), preservando 100% das funcionalidades, diálogos e tipografia já implementados nas Fases 1, 2 e 3.
 
-- [ ] **4.1 Atualizar `Theme.kt` (Light + Dark) e cores semânticas dos status:**
+- [x] **4.1 Atualizar `Theme.kt` (Light + Dark) e cores semânticas dos status:**
   - Aplicar integralmente os tokens da Seção 2.1 e Seção 2.2.
   - Garantir zero cores hardcoded da paleta antiga (terracota `#A64B2A`, pêssego `#FFDBCF`, linho `#F7F2EC`, sálvia `#DFECCD`) espalhadas nos composables.
-- [ ] **4.2 Aplicar o Template Boutique em `PedidosScreen.kt`:**
+- [x] **4.2 Aplicar o Template Boutique em `PedidosScreen.kt`:**
   - **Card de Resumo:** Degradê horizontal suave lilás → rosé (`Brush.horizontalGradient(listOf(Color(0xFFF3EAF9), Color(0xFFFBEAF0)))` no Light; `listOf(Color(0xFF2A1F36), Color(0xFF36202B))` no Dark) com borda `1.dp` em `outlineVariant`, textos em `onPrimaryContainer` / `primary`.
   - **Cards de Pedido:** `containerColor = surfaceContainerLowest` (`#FFFFFF` no Light), `shape = RoundedCornerShape(18.dp)` e `BorderStroke(1.dp, outlineVariant)`.
   - **Pílulas de quantidade (`1x`, `2x`):** `secondaryContainer` (`#FCE8EC`) com texto `onSecondaryContainer` (`#7A203B`).
   - **Botão `WhatsApp`:** `tertiaryContainer` (`#E0F5EE`) com texto/ícone `onTertiaryContainer` (`#0E4D3B`), formato pill (`RoundedCornerShape(50)`).
   - **FAB (`+ Novo Pedido` / `+`):** `primary` (`#6E3B8E`) com conteúdo `onPrimary` (`#FFFFFF`).
-- [ ] **4.3 Atualizar `NavigationBar`:**
+- [x] **4.3 Atualizar `NavigationBar`:**
   - Fundo `surfaceContainerLowest` (`#FFFFFF` no Light / `surfaceContainerLow` `#1D1724` no Dark) com `HorizontalDivider(color = outlineVariant)` no topo, indicador ativo em `primaryContainer` (`#EFE5F9`) e ícone/label ativo em `primary` (`#6E3B8E`).
-- [ ] **4.4 Atualizar `ClientesScreen.kt` e `ProdutosScreen.kt`:**
+- [x] **4.4 Atualizar `ClientesScreen.kt` e `ProdutosScreen.kt`:**
   - **Cards:** `surfaceContainerLowest` + `RoundedCornerShape(18.dp)` + borda `outlineVariant`.
   - **Clientes:** Avatares com iniciais em `primaryContainer`/`primary` (ou alternando entre `primaryContainer` e `secondaryContainer`); ícone de telefone em `primary` ou `onSurfaceVariant`; atalho de WhatsApp em `tertiary` (`#176951`).
   - **Produtos:** Badges de categoria em `secondaryContainer`/`onSecondaryContainer`; ícone do produto em `tertiaryContainer`/`onTertiaryContainer`; preço em `primary`.
-- [ ] **4.5 Atualizar Modal de Pedido e Diálogos (`PedidosSeletores.kt`):**
+- [x] **4.5 Atualizar Modal de Pedido e Diálogos (`PedidosSeletores.kt`):**
   - `ModalBottomSheet` em `surfaceContainerLow` (`#FAF8FD` no Light); botões `Salvar Alterações` / `Concluir` em `primary`; stepper `+` em `tertiaryContainer`/`onTertiaryContainer` e `-` desabilitado em `surfaceContainerHighest`; lápis do preço editável em `primary`.
   - `SeletorClienteDialog`: botão `+ Novo cliente` em `tertiaryContainer`/`onTertiaryContainer`; cliente selecionado com fundo `primaryContainer.copy(alpha = 0.65f)` e borda `primary`; avatar com iniciais em `primaryContainer`/`primary`.
   - `SeletorProdutosDialog`: chips de filtro com selecionado em `primaryContainer`/`onPrimaryContainer`; produto selecionado com fundo `tertiaryContainer.copy(alpha = 0.45f)` e borda `tertiary`; total do rodapé em `primary`.

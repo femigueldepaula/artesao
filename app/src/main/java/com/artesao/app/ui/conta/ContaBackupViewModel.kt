@@ -150,7 +150,7 @@ class ContaBackupViewModel(
                         "${resumo.totalProdutos} produto(s), ${resumo.totalPedidos} pedido(s)"
                 )
             }.onFailure { erro ->
-                aoConcluir("Erro ao restaurar snapshot: ${erro.message ?: "tente novamente"}")
+                aoConcluir("Erro ao restaurar cópia: ${erro.message ?: "tente novamente"}")
             }
         }
     }

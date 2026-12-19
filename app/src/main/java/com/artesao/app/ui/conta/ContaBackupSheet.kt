@@ -85,6 +85,8 @@ import com.artesao.app.ui.theme.ResumoGradientEndDark
 import com.artesao.app.ui.theme.ResumoGradientEndLight
 import com.artesao.app.ui.theme.ResumoGradientStartDark
 import com.artesao.app.ui.theme.ResumoGradientStartLight
+import com.artesao.app.ui.theme.StatusPendenteContainer
+import com.artesao.app.ui.theme.StatusPendenteText
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -302,7 +304,7 @@ fun ContaBackupSheet(
                             }
 
                             Text(
-                                text = "Salva automaticamente um backup completo de todas as tabelas a cada atualização.",
+                                text = "Salva automaticamente uma cópia de segurança dos seus clientes, produtos e pedidos a cada atualização.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -393,8 +395,10 @@ fun ContaBackupSheet(
                                     shape = RoundedCornerShape(50),
                                     color = if (uiState.resumo.pastaExternaConfigurada) {
                                         MaterialTheme.colorScheme.tertiaryContainer
+                                    } else if (isDark) {
+                                        MaterialTheme.colorScheme.surfaceVariant
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                        StatusPendenteContainer
                                     }
                                 ) {
                                     Text(
@@ -403,8 +407,10 @@ fun ContaBackupSheet(
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (uiState.resumo.pastaExternaConfigurada) {
                                             MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else {
+                                        } else if (isDark) {
                                             MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            StatusPendenteText
                                         },
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
@@ -459,7 +465,7 @@ fun ContaBackupSheet(
                                 }
                             } else {
                                 Text(
-                                    text = "Selecione uma pasta do Google Drive (ou Documentos) para salvar automaticamente o arquivo artesao_backup_completo.json a cada alteração no banco.",
+                                    text = "Escolha uma pasta do Google Drive (ou do celular) para salvar automaticamente uma cópia atualizada sempre que você fizer uma alteração.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -507,7 +513,12 @@ fun ContaBackupSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Enviar cópia para o Drive / WhatsApp")
+                                Text(
+                                    text = "Compartilhar cópia agora",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -543,7 +554,7 @@ fun ContaBackupSheet(
                             }
 
                             Text(
-                                text = "Defina o e-mail que receberá a cópia completa (.json) do seu banco de dados.",
+                                text = "Defina o e-mail que receberá a cópia de segurança dos seus dados.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -563,7 +574,8 @@ fun ContaBackupSheet(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedButton(
                                     onClick = { viewModel.salvarEmailBackup(emailInput, ::mostrarAviso) },
@@ -571,7 +583,8 @@ fun ContaBackupSheet(
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         contentColor = MaterialTheme.colorScheme.primary
                                     ),
-                                    modifier = Modifier.weight(1f)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.weight(0.85f)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -579,7 +592,12 @@ fun ContaBackupSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Salvar e-mail")
+                                    Text(
+                                        text = "Salvar",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
                                 Button(
@@ -604,7 +622,8 @@ fun ContaBackupSheet(
                                         )
                                     },
                                     enabled = !uiState.processando,
-                                    modifier = Modifier.weight(1.2f)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.weight(1.15f)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Email,
@@ -612,7 +631,12 @@ fun ContaBackupSheet(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Enviar agora")
+                                    Text(
+                                        text = "Enviar agora",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -648,6 +672,12 @@ fun ContaBackupSheet(
                                 )
                             }
 
+                            Text(
+                                text = "Escolha um arquivo .json salvo no Google Drive ou no celular.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
                             OutlinedButton(
                                 onClick = {
                                     seletorArquivoRestaurarLauncher.launch(
@@ -658,6 +688,7 @@ fun ContaBackupSheet(
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.primary
                                 ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
@@ -666,7 +697,12 @@ fun ContaBackupSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Importar backup (.json) do Drive ou aparelho")
+                                Text(
+                                    text = "Importar arquivo de backup",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             if (uiState.historicoLocal.isNotEmpty()) {
@@ -680,7 +716,7 @@ fun ContaBackupSheet(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Últimos snapshots automáticos (${uiState.historicoLocal.size})",
+                                        text = "Cópias salvas no aparelho (${uiState.historicoLocal.size})",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -737,7 +773,7 @@ fun ContaBackupSheet(
         AlertDialog(
             onDismissRequest = { confirmarSaida = false },
             title = { Text("Sair da conta?") },
-            text = { Text("Seus dados locais e backups permanecem salvos no aparelho.") },
+            text = { Text("Seus clientes, produtos e pedidos continuam salvos neste aparelho. Deseja sair?") },
             confirmButton = {
                 Button(
                     onClick = {

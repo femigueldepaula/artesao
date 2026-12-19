@@ -71,7 +71,13 @@ fun ArtesaoApp(
             aoAlterarEmail = authViewModel::aoAlterarEmail,
             aoAlterarSenha = authViewModel::aoAlterarSenha,
             aoAlterarConfirmarSenha = authViewModel::aoAlterarConfirmarSenha,
-            aoEnviar = authViewModel::enviarFormulario
+            aoEnviar = authViewModel::enviarFormulario,
+            aoAbrirRedefinirSenha = authViewModel::abrirRedefinirSenha,
+            aoFecharRedefinirSenha = authViewModel::fecharRedefinirSenha,
+            aoAlterarEmailRedefinicao = authViewModel::aoAlterarEmailRedefinicao,
+            aoAlterarNovaSenhaRedefinicao = authViewModel::aoAlterarNovaSenhaRedefinicao,
+            aoAlterarConfirmarNovaSenhaRedefinicao = authViewModel::aoAlterarConfirmarNovaSenhaRedefinicao,
+            aoConfirmarRedefinirSenha = authViewModel::confirmarRedefinirSenha
         )
         return
     }

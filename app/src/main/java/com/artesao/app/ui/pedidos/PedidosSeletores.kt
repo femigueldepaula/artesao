@@ -1,5 +1,6 @@
 package com.artesao.app.ui.pedidos
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -164,7 +167,16 @@ fun SeletorClienteDialog(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.80f)
+                .then(
+                    if (modoNovoCliente) {
+                        Modifier
+                            .wrapContentHeight()
+                            .heightIn(max = 580.dp)
+                    } else {
+                        Modifier.fillMaxHeight(0.80f)
+                    }
+                )
+                .animateContentSize()
                 .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -203,7 +215,7 @@ fun SeletorClienteDialog(
                 if (modoNovoCliente) {
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -271,15 +283,22 @@ fun SeletorClienteDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = {
                                 if (clientes.isNotEmpty()) modoNovoCliente = false else aoFechar()
                             },
-                            modifier = Modifier.weight(1f)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(0.85f)
                         ) {
-                            Text("Cancelar")
+                            Text(
+                                text = if (clientes.isNotEmpty()) "Voltar" else "Cancelar",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Button(
                             onClick = {
@@ -293,9 +312,15 @@ fun SeletorClienteDialog(
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1.3f)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1.35f)
                         ) {
-                            Text("Salvar e selecionar")
+                            Text(
+                                text = "Salvar e selecionar",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 } else {
@@ -758,15 +783,25 @@ fun DialogoEditarPrecoItem(
 
                 OutlinedTextField(
                     value = precoTexto,
-                    onValueChange = {
-                        precoTexto = it
+                    onValueChange = { novoValor ->
+                        precoTexto = novoValor.replace("R$", "").trimStart()
                         erroPreco = null
                     },
-                    label = { Text("Preço unitário neste pedido (R$)") },
+                    label = { Text("Preço unitário neste pedido") },
                     placeholder = { Text("0,00") },
-                    prefix = { Text("R$ ") },
+                    prefix = {
+                        Text(
+                            text = "R$ ",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
                     isError = erroPreco != null,
-                    supportingText = erroPreco?.let { erro -> { Text(erro) } },
+                    supportingText = {
+                        Text(
+                            text = erroPreco ?: "Altera o preço apenas neste pedido (o catálogo não muda)."
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
@@ -780,9 +815,15 @@ fun DialogoEditarPrecoItem(
                         onClick = {
                             aoConfirmar(item.produto.precoUnitario)
                         },
-                        contentPadding = PaddingValues(horizontal = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restaurar preço do catálogo (${formatarMoeda(item.produto.precoUnitario)})")
+                        Text(
+                            text = "Restaurar preço padrão (${formatarMoeda(item.produto.precoUnitario)})",
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
