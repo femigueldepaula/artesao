@@ -44,7 +44,17 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Gerar APK instalável (v1)
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug -PversionCode=${{ github.run_number }} --stacktrace
+
+      - name: Distribuir APK via Firebase App Distribution
+        if: github.event_name != 'pull_request'
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: testadores-poc
+          file: app/build/outputs/apk/debug/app-debug.apk
+          releaseNotes: "Build #${{ github.run_number }} (${{ github.ref_name }})"
 
       - name: Preparar arquivo APK nomeado
         id: apk
