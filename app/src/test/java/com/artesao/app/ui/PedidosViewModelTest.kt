@@ -254,4 +254,74 @@ class PedidosViewModelTest {
         viewModel.decrementarOuRemoverProduto(toalha.id)
         assertTrue(viewModel.uiState.value.formulario.itens.isEmpty())
     }
+
+    @Test
+    fun `resumo acompanha filtro de status e busca selecionados`() = runTest {
+        val clienteRepo = FakeClienteRepository()
+        val produtoRepo = FakeProdutoRepository()
+        val pedidoRepo = FakePedidoRepository(clienteRepo, produtoRepo)
+
+        val c1 = requireNotNull(clienteRepo.buscarPorId(clienteRepo.salvar(Cliente(nome = "Ana", telefone = "11999990001"))))
+        val c2 = requireNotNull(clienteRepo.buscarPorId(clienteRepo.salvar(Cliente(nome = "Bruno", telefone = "11999990002"))))
+        val p1 = requireNotNull(produtoRepo.buscarPorId(produtoRepo.salvar(Produto(nome = "Guirlanda", precoUnitario = 100.0))))
+        val p2 = requireNotNull(produtoRepo.buscarPorId(produtoRepo.salvar(Produto(nome = "Toalha", precoUnitario = 60.0))))
+
+        val viewModel = PedidosViewModel(pedidoRepo, clienteRepo, produtoRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+
+        // 2 Pendente (R$ 100 e R$ 60), 1 Em preparação (R$ 100), 1 Entregue (R$ 60), 1 Cancelado (R$ 100)
+        fun criarPedido(cliente: Cliente, produto: Produto, status: StatusPedido) {
+            viewModel.abrirNovoPedido()
+            viewModel.aoSelecionarCliente(cliente)
+            viewModel.adicionarProduto(produto)
+            viewModel.salvarPedido()
+            val id = viewModel.uiState.value.pedidos.maxBy { it.id }.id
+            if (status != StatusPedido.PENDENTE) {
+                viewModel.atualizarStatus(id, status)
+            }
+        }
+
+        criarPedido(c1, p1, StatusPedido.PENDENTE)
+        criarPedido(c2, p2, StatusPedido.PENDENTE)
+        criarPedido(c1, p1, StatusPedido.EM_PREPARACAO)
+        criarPedido(c2, p2, StatusPedido.ENTREGUE)
+        criarPedido(c1, p1, StatusPedido.CANCELADO)
+
+        // Todos (sem busca): 3 em aberto, total ativo R$ 320,00 (exclui cancelado)
+        assertEquals(3, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(320.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Pendente: 2 pedidos, R$ 160,00
+        viewModel.aoSelecionarFiltro(StatusPedido.PENDENTE)
+        assertEquals(2, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(160.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Em preparação: 1 pedido, R$ 100,00
+        viewModel.aoSelecionarFiltro(StatusPedido.EM_PREPARACAO)
+        assertEquals(1, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(100.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Pronto: 0 pedidos, R$ 0,00
+        viewModel.aoSelecionarFiltro(StatusPedido.PRONTO)
+        assertEquals(0, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(0.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Entregue: 1 pedido, R$ 60,00
+        viewModel.aoSelecionarFiltro(StatusPedido.ENTREGUE)
+        assertEquals(1, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(60.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Cancelado: 1 pedido, R$ 100,00
+        viewModel.aoSelecionarFiltro(StatusPedido.CANCELADO)
+        assertEquals(1, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(100.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+
+        // Todos + busca por "Bruno": 2 pedidos (1 Pendente + 1 Entregue), R$ 120,00
+        viewModel.aoSelecionarFiltro(null)
+        viewModel.aoAlterarBusca("Bruno")
+        assertEquals(2, viewModel.uiState.value.quantidadePedidosResumo)
+        assertEquals(120.0, viewModel.uiState.value.valorTotalPedidos, 0.001)
+    }
 }

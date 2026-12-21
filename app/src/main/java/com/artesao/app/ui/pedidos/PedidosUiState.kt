@@ -109,6 +109,13 @@ data class PedidosUiState(
             it.status != StatusPedido.ENTREGUE && it.status != StatusPedido.CANCELADO
         }
 
+    val quantidadePedidosResumo: Int
+        get() = if (filtroStatus == null && termoBusca.isBlank()) {
+            totalEmAberto
+        } else {
+            pedidosFiltrados.size
+        }
+
     val valorTotalPedidos: Double
         get() = if (filtroStatus == StatusPedido.CANCELADO) {
             pedidosFiltrados.sumOf { it.valorTotal }

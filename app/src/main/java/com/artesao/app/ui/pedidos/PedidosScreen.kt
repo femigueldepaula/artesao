@@ -186,7 +186,7 @@ fun PedidosScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Meus Pedidos",
+                            text = " Meus Pedidos",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -288,9 +288,10 @@ fun PedidosScreen(
                 }
 
                 ResumoPedidosCard(
-                    totalEmAberto = uiState.totalEmAberto,
+                    quantidadePedidos = uiState.quantidadePedidosResumo,
                     valorTotal = uiState.valorTotalPedidos,
                     filtroStatus = uiState.filtroStatus,
+                    possuiBusca = uiState.termoBusca.isNotBlank(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
 
@@ -435,16 +436,22 @@ fun PedidosScreen(
 
 @Composable
 private fun ResumoPedidosCard(
-    totalEmAberto: Int,
+    quantidadePedidos: Int,
     valorTotal: Double,
     filtroStatus: StatusPedido?,
+    possuiBusca: Boolean,
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
-    val rotuloValor = when (filtroStatus) {
-        null -> "Total"
-        StatusPedido.CANCELADO -> "Total cancelado"
-        else -> "Total do filtro"
+    val rotuloQuantidade = when {
+        filtroStatus != null -> filtroStatus.rotulo
+        possuiBusca -> "Encontrados"
+        else -> "Em aberto"
+    }
+    val rotuloValor = when {
+        filtroStatus == StatusPedido.CANCELADO -> "Total cancelado"
+        filtroStatus != null || possuiBusca -> "Total do filtro"
+        else -> "Total"
     }
     val gradientColors = if (isDark) {
         listOf(ResumoGradientStartDark, ResumoGradientEndDark)
@@ -470,12 +477,12 @@ private fun ResumoPedidosCard(
         ) {
             Column {
                 Text(
-                    text = "Em aberto",
+                    text = rotuloQuantidade,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = formatarQuantidade(totalEmAberto, "pedido", "pedidos"),
+                    text = formatarQuantidade(quantidadePedidos, "pedido", "pedidos"),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFeatureSettings = "tnum"
                     ),
