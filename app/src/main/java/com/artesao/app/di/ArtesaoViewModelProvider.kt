@@ -21,7 +21,8 @@ object ArtesaoViewModelProvider {
             val container = artesaoApplication().container
             ContaBackupViewModel(
                 authRepository = container.authRepository,
-                backupManager = container.backupManager
+                backupService = container.backupManager,
+                themePreferences = container.themePreferences
             )
         }
         initializer {

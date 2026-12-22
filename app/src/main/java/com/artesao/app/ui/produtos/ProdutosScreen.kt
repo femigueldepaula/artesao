@@ -27,11 +27,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -78,6 +78,7 @@ import com.artesao.app.ui.components.EstadoVazio
 import com.artesao.app.ui.components.extrairCategorias
 import com.artesao.app.ui.components.formatarMoeda
 import com.artesao.app.ui.components.formatarQuantidade
+import com.artesao.app.ui.theme.ArtesaoTheme
 import kotlinx.coroutines.launch
 
 private val categoriasSugeridas = listOf(
@@ -132,9 +133,9 @@ fun ProdutosScreen(
                 actions = {
                     IconButton(onClick = aoAbrirContaBackup) {
                         Icon(
-                            imageVector = Icons.Default.CloudDone,
-                            contentDescription = "Backup e Conta",
-                            tint = MaterialTheme.colorScheme.tertiary
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Configurações",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
@@ -282,7 +283,7 @@ private fun ProdutoCard(
     OutlinedCard(
         onClick = aoEditar,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(ArtesaoTheme.extended.cardCornerRadius),
         colors = CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ),

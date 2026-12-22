@@ -41,7 +41,7 @@ class BackupManager(
     private val context: Context,
     private val database: ArtesaoDatabase,
     private val authRepository: AuthRepository
-) {
+) : BackupService {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val backupMutex = Mutex()
@@ -64,10 +64,10 @@ class BackupManager(
         File(pastaBackupsUsuario(usuarioId), "historico").apply { mkdirs() }
 
     private val _resumo = MutableStateFlow(BackupResumo())
-    val resumo: StateFlow<BackupResumo> = _resumo.asStateFlow()
+    override val resumo: StateFlow<BackupResumo> = _resumo.asStateFlow()
 
     private val _historicoLocal = MutableStateFlow<List<BackupSnapshotInfo>>(emptyList())
-    val historicoLocal: StateFlow<List<BackupSnapshotInfo>> = _historicoLocal.asStateFlow()
+    override val historicoLocal: StateFlow<List<BackupSnapshotInfo>> = _historicoLocal.asStateFlow()
 
     private val tableObserver = object : InvalidationTracker.Observer(
         arrayOf("clientes", "produtos", "pedidos", "itens_pedido")
@@ -140,7 +140,7 @@ class BackupManager(
         }
     }
 
-    suspend fun executarBackupAgora(): Result<BackupResumo> = withContext(Dispatchers.IO) {
+    override suspend fun executarBackupAgora(): Result<BackupResumo> = withContext(Dispatchers.IO) {
         backupMutex.withLock {
             runCatching {
                 val usuario = authRepository.observarUsuarioLogado().firstOrNull()
@@ -219,7 +219,7 @@ class BackupManager(
         return novoResumo
     }
 
-    fun salvarEmailBackup(email: String): Result<String> {
+    override fun salvarEmailBackup(email: String): Result<String> {
         val usuarioId = authRepository.obterUsuarioLogadoIdAtual()
             ?: return Result.failure(IllegalStateException("Nenhum usuário autenticado"))
         val limpo = email.trim().lowercase()
@@ -233,7 +233,7 @@ class BackupManager(
         return Result.success(limpo)
     }
 
-    suspend fun configurarPastaExterna(treeUri: Uri): Result<BackupResumo> = withContext(Dispatchers.IO) {
+    override suspend fun configurarPastaExterna(treeUri: Uri): Result<BackupResumo> = withContext(Dispatchers.IO) {
         runCatching {
             val usuarioId = authRepository.obterUsuarioLogadoIdAtual()
                 ?: throw IllegalStateException("Nenhum usuário autenticado")
@@ -249,7 +249,7 @@ class BackupManager(
         }
     }
 
-    fun removerPastaExterna() {
+    override fun removerPastaExterna() {
         val usuarioId = authRepository.obterUsuarioLogadoIdAtual() ?: return
         prefs.edit()
             .remove(keyTreeUri(usuarioId))
@@ -264,7 +264,7 @@ class BackupManager(
         }
     }
 
-    suspend fun restaurarDeUri(uri: Uri): Result<BackupResumo> = withContext(Dispatchers.IO) {
+    override suspend fun restaurarDeUri(uri: Uri): Result<BackupResumo> = withContext(Dispatchers.IO) {
         runCatching {
             val json = context.contentResolver.openInputStream(uri)?.use { stream ->
                 stream.bufferedReader(Charsets.UTF_8).readText()
@@ -273,7 +273,7 @@ class BackupManager(
         }
     }
 
-    suspend fun restaurarDeArquivoLocal(caminho: String): Result<BackupResumo> = withContext(Dispatchers.IO) {
+    override suspend fun restaurarDeArquivoLocal(caminho: String): Result<BackupResumo> = withContext(Dispatchers.IO) {
         runCatching {
             val usuarioId = authRepository.obterUsuarioLogadoIdAtual()
                 ?: throw IllegalStateException("Nenhum usuário autenticado")
@@ -288,7 +288,7 @@ class BackupManager(
         }
     }
 
-    fun obterArquivoBackupMaisRecente(): File? {
+    override fun obterArquivoBackupMaisRecente(): File? {
         val usuarioId = authRepository.obterUsuarioLogadoIdAtual() ?: return null
         return obterArquivoBackupMaisRecente(usuarioId)
     }

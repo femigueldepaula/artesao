@@ -5,7 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,11 +33,14 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddToDrive
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,26 +71,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.artesao.app.domain.model.BackupSnapshotInfo
+import com.artesao.app.domain.model.StatusPedido
 import com.artesao.app.ui.components.compartilharBackup
 import com.artesao.app.ui.components.extrairIniciais
 import com.artesao.app.ui.components.formatarDataHora
 import com.artesao.app.ui.components.formatarQuantidade
-import com.artesao.app.ui.theme.ResumoGradientEndDark
-import com.artesao.app.ui.theme.ResumoGradientEndLight
-import com.artesao.app.ui.theme.ResumoGradientStartDark
-import com.artesao.app.ui.theme.ResumoGradientStartLight
-import com.artesao.app.ui.theme.StatusPendenteContainer
-import com.artesao.app.ui.theme.StatusPendenteText
+import com.artesao.app.ui.theme.AppLayoutTheme
+import com.artesao.app.ui.theme.ArtesaoTheme
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +103,8 @@ fun ContaBackupSheet(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val extended = ArtesaoTheme.extended
+    val cardShape = RoundedCornerShape(extended.cardCornerRadius)
     val sheetSnackbarState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -155,10 +161,21 @@ fun ContaBackupSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Backup e Conta",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "Configurações",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
                     IconButton(onClick = aoFechar) {
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Fechar")
                     }
@@ -180,7 +197,7 @@ fun ContaBackupSheet(
                     // 1. Perfil logado
                     uiState.usuario?.let { usuario ->
                         OutlinedCard(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = cardShape,
                             colors = CardDefaults.outlinedCardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                             ),
@@ -242,15 +259,21 @@ fun ContaBackupSheet(
                         }
                     }
 
-                    // 2. Status do Backup Automático
-                    val gradientColors = if (isDark) {
-                        listOf(ResumoGradientStartDark, ResumoGradientEndDark)
-                    } else {
-                        listOf(ResumoGradientStartLight, ResumoGradientEndLight)
-                    }
+                    // 2. Aparência do aplicativo (Seletor visual dos 3 layouts)
+                    SecaoAparenciaCard(
+                        temaAtual = uiState.temaAtual,
+                        cardShape = cardShape,
+                        aoSelecionarTema = viewModel::selecionarTema
+                    )
+
+                    // 3. Status do Backup Automático
+                    val gradientColors = listOf(
+                        extended.destaqueSuaveGradientStart,
+                        extended.destaqueSuaveGradientEnd
+                    )
 
                     OutlinedCard(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = cardShape,
                         colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
@@ -347,9 +370,9 @@ fun ContaBackupSheet(
                         }
                     }
 
-                    // 3. Conectar Google Drive (Pasta de backup automático via SAF)
+                    // 4. Conectar Google Drive (Pasta de backup automático via SAF)
                     OutlinedCard(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = cardShape,
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                         ),
@@ -384,14 +407,13 @@ fun ContaBackupSheet(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
+                                val pendenteCores = extended.coresStatus(StatusPedido.PENDENTE)
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = if (uiState.resumo.pastaExternaConfigurada) {
                                         MaterialTheme.colorScheme.tertiaryContainer
-                                    } else if (isDark) {
-                                        MaterialTheme.colorScheme.surfaceVariant
                                     } else {
-                                        StatusPendenteContainer
+                                        pendenteCores.container
                                     }
                                 ) {
                                     Text(
@@ -400,10 +422,8 @@ fun ContaBackupSheet(
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (uiState.resumo.pastaExternaConfigurada) {
                                             MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else if (isDark) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
                                         } else {
-                                            StatusPendenteText
+                                            pendenteCores.content
                                         },
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
@@ -516,9 +536,9 @@ fun ContaBackupSheet(
                         }
                     }
 
-                    // 4. Definir E-mail de Backup e enviar
+                    // 5. Definir E-mail de Backup e enviar
                     OutlinedCard(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = cardShape,
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                         ),
@@ -635,9 +655,9 @@ fun ContaBackupSheet(
                         }
                     }
 
-                    // 5. Restaurar Backup (Arquivo externo ou histórico local)
+                    // 6. Restaurar Backup (Arquivo externo ou histórico local)
                     OutlinedCard(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = cardShape,
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                         ),
@@ -844,5 +864,595 @@ fun ContaBackupSheet(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun SecaoAparenciaCard(
+    temaAtual: AppLayoutTheme,
+    cardShape: RoundedCornerShape,
+    aoSelecionarTema: (AppLayoutTheme) -> Unit
+) {
+    OutlinedCard(
+        shape = cardShape,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Aparência do aplicativo",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = "Escolha o estilo visual e o layout que mais combinam com seu ateliê.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AppLayoutTheme.entries.forEach { tema ->
+                    OpcaoTemaCard(
+                        tema = tema,
+                        selecionado = tema == temaAtual,
+                        aoSelecionar = { aoSelecionarTema(tema) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpcaoTemaCard(
+    tema: AppLayoutTheme,
+    selecionado: Boolean,
+    aoSelecionar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (selecionado) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val borderColor = if (selecionado) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    val borderWidth = if (selecionado) 2.dp else 1.dp
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(borderWidth, borderColor),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .selectable(
+                selected = selecionado,
+                role = Role.RadioButton,
+                onClick = aoSelecionar
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(98.dp)
+            ) {
+                MiniPreviewLayout(
+                    tema = tema,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                if (selecionado) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Selecionado",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = tema.tituloCurto,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selecionado) FontWeight.Bold else FontWeight.Medium,
+                color = if (selecionado) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPreviewLayout(
+    tema: AppLayoutTheme,
+    modifier: Modifier = Modifier
+) {
+    val preview = remember(tema) { ArtesaoTheme.previewColors(tema) }
+
+    when (tema) {
+        AppLayoutTheme.BOTANICO_ESMERALDA -> {
+            MiniPreviewFrame(
+                backgroundColor = preview.background,
+                borderColor = preview.border,
+                modifier = modifier
+            ) {
+                // Banner sólido esmeralda
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(preview.resumoStart, preview.resumoEnd)
+                            )
+                        )
+                        .padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color.White)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.primaryContainer)
+                        )
+                    }
+                }
+
+                // Mini card branco com faixa lateral esquerda + pill outlined verde
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White)
+                        .border(0.75.dp, preview.border, RoundedCornerShape(6.dp))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .background(preview.accentStripePrimary)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .background(preview.accentStripeSecondary)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 7.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(preview.titleColor)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(preview.pendenteContainer)
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(9.dp)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(preview.secondaryContainer)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(preview.mutedLineColor)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(preview.primary)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White)
+                                    .border(1.dp, preview.primary, RoundedCornerShape(50))
+                            )
+                        }
+                    }
+                }
+
+                MiniPaletaDots(cores = preview.paletteDots)
+            }
+        }
+
+        AppLayoutTheme.AMEIXA_ROSE -> {
+            MiniPreviewFrame(
+                backgroundColor = preview.background,
+                borderColor = preview.border,
+                modifier = modifier
+            ) {
+                // Barra de resumo degradê lilás-rosé
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(preview.resumoStart, preview.resumoEnd)
+                            )
+                        )
+                        .border(0.75.dp, preview.border, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.titleColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.primary)
+                        )
+                    }
+                }
+
+                // Mini card branco limpo com pílula rosé e pill verde-água
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White)
+                        .border(0.75.dp, preview.border, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 5.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(20.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.titleColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(preview.primaryContainer)
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(9.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.secondaryContainer)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.mutedLineColor)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.primary)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(preview.tertiaryContainer)
+                        )
+                    }
+                }
+
+                MiniPaletaDots(cores = preview.paletteDots)
+            }
+        }
+
+        AppLayoutTheme.INDIGO_MINIMALISTA -> {
+            MiniPreviewFrame(
+                backgroundColor = preview.background,
+                borderColor = preview.border,
+                modifier = modifier
+            ) {
+                // 2 mini cards de resumo lado a lado
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.White)
+                            .border(0.75.dp, preview.border, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.titleColor)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.White)
+                            .border(0.75.dp, preview.border, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.primary)
+                        )
+                    }
+                }
+
+                // Mini card branco geométrico com prazo teal, pílula azul-gelo e pill teal
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.White)
+                        .border(0.75.dp, preview.border, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(20.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.titleColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(preview.primaryContainer)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(28.dp)
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(preview.tertiary)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(9.dp)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.secondaryContainer)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.mutedLineColor)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(preview.primary)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(preview.tertiaryContainer)
+                        )
+                    }
+                }
+
+                MiniPaletaDots(cores = preview.paletteDots)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPreviewFrame(
+    backgroundColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(backgroundColor)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun MiniPaletaDots(cores: List<Color>) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        cores.forEachIndexed { index, cor ->
+            if (index > 0) Spacer(modifier = Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(cor)
+                    .border(0.5.dp, Color.Black.copy(alpha = 0.12f), CircleShape)
+            )
+        }
     }
 }

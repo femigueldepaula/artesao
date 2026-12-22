@@ -157,7 +157,6 @@ fun ArtesaoApp(
                     )
                     PedidosScreen(
                         viewModel = viewModel,
-                        nomeUsuario = usuarioLogado.nome,
                         aoAbrirContaBackup = { exibirContaBackup = true },
                         aoIrParaClientes = { navegarPara(ArtesaoDestination.CLIENTES) },
                         aoIrParaProdutos = { navegarPara(ArtesaoDestination.PRODUTOS) }

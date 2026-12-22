@@ -3,6 +3,8 @@ package com.artesao.app.di
 import android.content.Context
 import com.artesao.app.data.backup.BackupManager
 import com.artesao.app.data.local.ArtesaoDatabase
+import com.artesao.app.data.preferences.SharedPreferencesThemePreferences
+import com.artesao.app.data.preferences.ThemePreferences
 import com.artesao.app.data.repository.AuthRepositoryImpl
 import com.artesao.app.data.repository.ClienteRepositoryImpl
 import com.artesao.app.data.repository.PedidoRepositoryImpl
@@ -18,6 +20,7 @@ interface AppContainer {
     val pedidoRepository: PedidoRepository
     val authRepository: AuthRepository
     val backupManager: BackupManager
+    val themePreferences: ThemePreferences
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -67,5 +70,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
             database = database,
             authRepository = authRepository
         )
+    }
+
+    override val themePreferences: ThemePreferences by lazy {
+        SharedPreferencesThemePreferences(appContext)
     }
 }

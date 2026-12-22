@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -49,9 +47,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -90,6 +88,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -110,27 +111,15 @@ import com.artesao.app.ui.components.PrazoEntrega
 import com.artesao.app.ui.components.abrirWhatsApp
 import com.artesao.app.ui.components.classificarPrazoEntrega
 import com.artesao.app.ui.components.diasAteEntrega
-import com.artesao.app.ui.components.extrairIniciais
 import com.artesao.app.ui.components.formatarDataCurtaUtc
 import com.artesao.app.ui.components.formatarDataUtc
 import com.artesao.app.ui.components.formatarMoeda
 import com.artesao.app.ui.components.formatarQuantidade
 import com.artesao.app.ui.components.formatarTelefone
 import com.artesao.app.ui.components.montarMensagemResumoPedido
-import com.artesao.app.ui.theme.ResumoGradientEndDark
-import com.artesao.app.ui.theme.ResumoGradientEndLight
-import com.artesao.app.ui.theme.ResumoGradientStartDark
-import com.artesao.app.ui.theme.ResumoGradientStartLight
-import com.artesao.app.ui.theme.StatusCanceladoContainer
-import com.artesao.app.ui.theme.StatusCanceladoText
-import com.artesao.app.ui.theme.StatusEntregueContainer
-import com.artesao.app.ui.theme.StatusEntregueText
-import com.artesao.app.ui.theme.StatusPendenteContainer
-import com.artesao.app.ui.theme.StatusPendenteText
-import com.artesao.app.ui.theme.StatusProducaoContainer
-import com.artesao.app.ui.theme.StatusProducaoText
-import com.artesao.app.ui.theme.StatusProntoContainer
-import com.artesao.app.ui.theme.StatusProntoText
+import com.artesao.app.ui.theme.ArtesaoTheme
+import com.artesao.app.ui.theme.ResumoCardStyle
+import com.artesao.app.ui.theme.WhatsAppButtonStyle
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.launch
@@ -139,7 +128,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun PedidosScreen(
     viewModel: PedidosViewModel,
-    nomeUsuario: String = "",
     aoAbrirContaBackup: () -> Unit = {},
     aoIrParaClientes: () -> Unit,
     aoIrParaProdutos: () -> Unit,
@@ -235,20 +223,11 @@ fun PedidosScreen(
                         }
                     }
                     IconButton(onClick = aoAbrirContaBackup) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = extrairIniciais(nomeUsuario),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Configurações",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -320,7 +299,7 @@ fun PedidosScreen(
                     items(StatusPedido.entries) { status ->
                         val quantidade = uiState.contagemPorStatus[status] ?: 0
                         val rotulo = if (quantidade > 0) "${status.rotulo} ($quantidade)" else status.rotulo
-                        val (corFundo, corTexto) = coresParaStatus(status)
+                        val statusCores = ArtesaoTheme.extended.coresStatus(status)
                         FilterChip(
                             selected = uiState.filtroStatus == status,
                             onClick = { viewModel.aoSelecionarFiltro(status) },
@@ -333,8 +312,8 @@ fun PedidosScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = corFundo,
-                                selectedLabelColor = corTexto
+                                selectedContainerColor = statusCores.container,
+                                selectedLabelColor = statusCores.content
                             )
                         )
                     }
@@ -442,7 +421,7 @@ private fun ResumoPedidosCard(
     possuiBusca: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isDark = isSystemInDarkTheme()
+    val extended = ArtesaoTheme.extended
     val rotuloQuantidade = when {
         filtroStatus != null -> filtroStatus.rotulo
         possuiBusca -> "Encontrados"
@@ -453,57 +432,172 @@ private fun ResumoPedidosCard(
         filtroStatus != null || possuiBusca -> "Total do filtro"
         else -> "Total"
     }
-    val gradientColors = if (isDark) {
-        listOf(ResumoGradientStartDark, ResumoGradientEndDark)
-    } else {
-        listOf(ResumoGradientStartLight, ResumoGradientEndLight)
-    }
 
-    OutlinedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = Color.Transparent
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.horizontalGradient(gradientColors))
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = rotuloQuantidade,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = formatarQuantidade(quantidadePedidos, "pedido", "pedidos"),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    when (extended.resumoStyle) {
+        ResumoCardStyle.BANNER_SOLIDO_PRIMARIO -> {
+            val gradientColors = listOf(extended.resumoGradientStart, extended.resumoGradientEnd)
+            Surface(
+                modifier = modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(extended.cardCornerRadius),
+                color = Color.Transparent
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(gradientColors))
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = rotuloQuantidade,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarQuantidade(quantidadePedidos, "pedido", "pedidos"),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundPrimary
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = rotuloValor,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarMoeda(valorTotal),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundValue
+                        )
+                    }
+                }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = rotuloValor,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = formatarMoeda(valorTotal),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFeatureSettings = "tnum"
+        }
+
+        ResumoCardStyle.GRADIENTE_SUAVE -> {
+            val gradientColors = listOf(extended.resumoGradientStart, extended.resumoGradientEnd)
+            OutlinedCard(
+                modifier = modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(extended.cardCornerRadius),
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = Color.Transparent
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(gradientColors))
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = rotuloQuantidade,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarQuantidade(quantidadePedidos, "pedido", "pedidos"),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundPrimary
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = rotuloValor,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarMoeda(valorTotal),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundValue
+                        )
+                    }
+                }
+            }
+        }
+
+        ResumoCardStyle.CARDS_BIPARTIDOS -> {
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedCard(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(extended.cardCornerRadius),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     ),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = rotuloQuantidade,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarQuantidade(quantidadePedidos, "pedido", "pedidos"),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundPrimary
+                        )
+                    }
+                }
+
+                OutlinedCard(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(extended.cardCornerRadius),
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = rotuloValor,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.resumoOnBackgroundLabel
+                        )
+                        Text(
+                            text = formatarMoeda(valorTotal),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = extended.resumoOnBackgroundValue
+                        )
+                    }
+                }
             }
         }
     }
@@ -519,12 +613,13 @@ private fun PedidoCard(
 ) {
     var menuStatusAberto by remember { mutableStateOf(false) }
     var menuAcoesAberto by remember { mutableStateOf(false) }
-    val (corFundoStatus, corTextoStatus) = coresParaStatus(pedido.status)
+    val extended = ArtesaoTheme.extended
+    val statusCores = extended.coresStatus(pedido.status)
 
     OutlinedCard(
         onClick = aoEditar,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(extended.cardCornerRadius),
         colors = CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ),
@@ -533,7 +628,22 @@ private fun PedidoCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 14.dp),
+                .drawWithContent {
+                    drawContent()
+                    if (extended.mostrarFaixaLateralStatus) {
+                        drawRect(
+                            color = statusCores.accentBar,
+                            topLeft = Offset.Zero,
+                            size = Size(width = 4.dp.toPx(), height = size.height)
+                        )
+                    }
+                }
+                .padding(
+                    start = if (extended.mostrarFaixaLateralStatus) 18.dp else 16.dp,
+                    top = 12.dp,
+                    end = 8.dp,
+                    bottom = 14.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // 1. Topo: Nome do cliente + Status clicável + Menu ⋮
@@ -556,14 +666,14 @@ private fun PedidoCard(
                 Box {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = corFundoStatus,
+                        color = statusCores.container,
                         modifier = Modifier.clickable { menuStatusAberto = true }
                     ) {
                         Text(
                             text = "${pedido.status.rotulo} ▾",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = corTextoStatus,
+                            color = statusCores.content,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
@@ -756,9 +866,21 @@ private fun PedidoCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
+                                val usarTomPendente = extended.pilulaQuantidadeAcompanhaPendente &&
+                                    pedido.status == StatusPedido.PENDENTE
+                                val corFundoPilula = if (usarTomPendente) {
+                                    statusCores.container
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                }
+                                val corTextoPilula = if (usarTomPendente) {
+                                    statusCores.content
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                    color = corFundoPilula
                                 ) {
                                     Text(
                                         text = "${item.quantidade}x",
@@ -766,7 +888,7 @@ private fun PedidoCard(
                                             fontFeatureSettings = "tnum"
                                         ),
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = corTextoPilula,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                     )
                                 }
@@ -842,25 +964,53 @@ private fun PedidoCard(
                     )
                 }
 
-                FilledTonalButton(
-                    onClick = aoEnviarWhatsApp,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Chat,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "WhatsApp",
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                when (extended.whatsappButtonStyle) {
+                    WhatsAppButtonStyle.OUTLINED_PILL -> {
+                        OutlinedButton(
+                            onClick = aoEnviarWhatsApp,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "WhatsApp",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+
+                    WhatsAppButtonStyle.TONAL_PILL -> {
+                        FilledTonalButton(
+                            onClick = aoEnviarWhatsApp,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "WhatsApp",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -934,12 +1084,17 @@ private fun BadgePrazoEntrega(
                 in 2L..14L -> " (em $dias dias)"
                 else -> ""
             }
+            val corPrazoFuturo = if (ArtesaoTheme.extended.prazoFuturoDestacado) {
+                MaterialTheme.colorScheme.tertiary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.CalendarMonth,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = corPrazoFuturo
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -948,7 +1103,7 @@ private fun BadgePrazoEntrega(
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = corPrazoFuturo
                 )
             }
         }
@@ -1086,14 +1241,14 @@ private fun FormularioPedidoContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(StatusPedido.entries) { status ->
-                            val (corFundo, corTexto) = coresParaStatus(status)
+                            val statusCores = ArtesaoTheme.extended.coresStatus(status)
                             FilterChip(
                                 selected = formState.status == status,
                                 onClick = { aoAlterarStatus(status) },
                                 label = { Text(status.rotulo) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = corFundo,
-                                    selectedLabelColor = corTexto
+                                    selectedContainerColor = statusCores.container,
+                                    selectedLabelColor = statusCores.content
                                 )
                             )
                         }
@@ -1583,12 +1738,4 @@ private fun AvisoCadastroPendente(
             }
         }
     }
-}
-
-private fun coresParaStatus(status: StatusPedido): Pair<Color, Color> = when (status) {
-    StatusPedido.PENDENTE -> StatusPendenteContainer to StatusPendenteText
-    StatusPedido.EM_PREPARACAO -> StatusProducaoContainer to StatusProducaoText
-    StatusPedido.PRONTO -> StatusProntoContainer to StatusProntoText
-    StatusPedido.ENTREGUE -> StatusEntregueContainer to StatusEntregueText
-    StatusPedido.CANCELADO -> StatusCanceladoContainer to StatusCanceladoText
 }

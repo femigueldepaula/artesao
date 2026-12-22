@@ -3,11 +3,13 @@ package com.artesao.app.ui.conta
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.artesao.app.data.backup.BackupManager
+import com.artesao.app.data.backup.BackupService
+import com.artesao.app.data.preferences.ThemePreferences
 import com.artesao.app.domain.model.BackupResumo
 import com.artesao.app.domain.model.BackupSnapshotInfo
 import com.artesao.app.domain.model.Usuario
 import com.artesao.app.domain.repository.AuthRepository
+import com.artesao.app.ui.theme.AppLayoutTheme
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,38 +22,46 @@ data class ContaBackupUiState(
     val usuario: Usuario? = null,
     val resumo: BackupResumo = BackupResumo(),
     val historicoLocal: List<BackupSnapshotInfo> = emptyList(),
-    val processando: Boolean = false
+    val processando: Boolean = false,
+    val temaAtual: AppLayoutTheme = AppLayoutTheme.AMEIXA_ROSE
 )
 
 class ContaBackupViewModel(
     private val authRepository: AuthRepository,
-    private val backupManager: BackupManager
+    private val backupService: BackupService,
+    private val themePreferences: ThemePreferences
 ) : ViewModel() {
 
     private val _processando = MutableStateFlow(false)
 
     val uiState: StateFlow<ContaBackupUiState> = combine(
         authRepository.observarUsuarioLogado(),
-        backupManager.resumo,
-        backupManager.historicoLocal,
-        _processando
-    ) { usuario, resumo, historico, processando ->
+        backupService.resumo,
+        backupService.historicoLocal,
+        _processando,
+        themePreferences.temaAtual
+    ) { usuario, resumo, historico, processando, temaAtual ->
         ContaBackupUiState(
             usuario = usuario,
             resumo = resumo,
             historicoLocal = historico,
-            processando = processando
+            processando = processando,
+            temaAtual = temaAtual
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = ContaBackupUiState()
+        initialValue = ContaBackupUiState(temaAtual = themePreferences.temaAtual.value)
     )
+
+    fun selecionarTema(tema: AppLayoutTheme) {
+        themePreferences.selecionarTema(tema)
+    }
 
     fun executarBackupAgora(aoConcluir: (String) -> Unit) {
         viewModelScope.launch {
             _processando.value = true
-            val resultado = backupManager.executarBackupAgora()
+            val resultado = backupService.executarBackupAgora()
             _processando.value = false
             resultado.onSuccess { resumo ->
                 val sufixo = if (resumo.pastaExternaConfigurada && resumo.ultimoErroPastaExterna == null) {
@@ -72,10 +82,10 @@ class ContaBackupViewModel(
     ) {
         viewModelScope.launch {
             _processando.value = true
-            val resultado = backupManager.executarBackupAgora()
+            val resultado = backupService.executarBackupAgora()
             _processando.value = false
             resultado.onSuccess { resumo ->
-                val arquivo = backupManager.obterArquivoBackupMaisRecente()
+                val arquivo = backupService.obterArquivoBackupMaisRecente()
                 if (arquivo != null) {
                     aoPronto(arquivo, resumo)
                 } else {
@@ -90,7 +100,7 @@ class ContaBackupViewModel(
     fun configurarPastaExterna(treeUri: Uri, aoConcluir: (String) -> Unit) {
         viewModelScope.launch {
             _processando.value = true
-            val resultado = backupManager.configurarPastaExterna(treeUri)
+            val resultado = backupService.configurarPastaExterna(treeUri)
             _processando.value = false
             resultado.onSuccess { resumo ->
                 if (resumo.ultimoErroPastaExterna != null) {
@@ -105,12 +115,12 @@ class ContaBackupViewModel(
     }
 
     fun removerPastaExterna(aoConcluir: (String) -> Unit) {
-        backupManager.removerPastaExterna()
+        backupService.removerPastaExterna()
         aoConcluir("Google Drive / pasta desvinculada")
     }
 
     fun salvarEmailBackup(email: String, aoConcluir: (String) -> Unit) {
-        backupManager.salvarEmailBackup(email)
+        backupService.salvarEmailBackup(email)
             .onSuccess { salvo ->
                 if (salvo.isBlank()) {
                     aoConcluir("E-mail de backup limpo (usará o e-mail da conta)")
@@ -126,7 +136,7 @@ class ContaBackupViewModel(
     fun restaurarDeUri(uri: Uri, aoConcluir: (String) -> Unit) {
         viewModelScope.launch {
             _processando.value = true
-            val resultado = backupManager.restaurarDeUri(uri)
+            val resultado = backupService.restaurarDeUri(uri)
             _processando.value = false
             resultado.onSuccess { resumo ->
                 aoConcluir(
@@ -142,7 +152,7 @@ class ContaBackupViewModel(
     fun restaurarDeArquivoLocal(caminho: String, aoConcluir: (String) -> Unit) {
         viewModelScope.launch {
             _processando.value = true
-            val resultado = backupManager.restaurarDeArquivoLocal(caminho)
+            val resultado = backupService.restaurarDeArquivoLocal(caminho)
             _processando.value = false
             resultado.onSuccess { resumo ->
                 aoConcluir(

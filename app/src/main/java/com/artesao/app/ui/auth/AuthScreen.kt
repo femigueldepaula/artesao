@@ -2,7 +2,6 @@ package com.artesao.app.ui.auth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,10 +57,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.artesao.app.ui.theme.ResumoGradientEndDark
-import com.artesao.app.ui.theme.ResumoGradientEndLight
-import com.artesao.app.ui.theme.ResumoGradientStartDark
-import com.artesao.app.ui.theme.ResumoGradientStartLight
+import com.artesao.app.ui.theme.ArtesaoTheme
 
 @Composable
 fun AuthScreen(
@@ -80,15 +76,14 @@ fun AuthScreen(
     aoConfirmarRedefinirSenha: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = isSystemInDarkTheme()
+    val extended = ArtesaoTheme.extended
     var senhaVisivel by remember { mutableStateOf(false) }
     var confirmarSenhaVisivel by remember { mutableStateOf(false) }
 
-    val gradientColors = if (isDark) {
-        listOf(ResumoGradientStartDark, MaterialTheme.colorScheme.background)
-    } else {
-        listOf(ResumoGradientStartLight, MaterialTheme.colorScheme.background)
-    }
+    val gradientColors = listOf(
+        extended.destaqueSuaveGradientStart,
+        MaterialTheme.colorScheme.background
+    )
 
     Box(
         modifier = modifier
@@ -375,11 +370,10 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            val badgeGradient = if (isDark) {
-                listOf(ResumoGradientStartDark, ResumoGradientEndDark)
-            } else {
-                listOf(ResumoGradientStartLight, ResumoGradientEndLight)
-            }
+            val badgeGradient = listOf(
+                extended.destaqueSuaveGradientStart,
+                extended.destaqueSuaveGradientEnd
+            )
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
