@@ -73,6 +73,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val themePreferences: ThemePreferences by lazy {
-        SharedPreferencesThemePreferences(appContext)
+        SharedPreferencesThemePreferences(
+            context = appContext,
+            authRepository = authRepository
+        )
     }
 }

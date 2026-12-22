@@ -116,6 +116,11 @@ private class InMemorySharedPreferences : SharedPreferences {
 
 private class StubAuthRepository(usuarioInicial: Usuario? = null) : AuthRepository {
     private val logado = MutableStateFlow(usuarioInicial)
+
+    fun definirUsuario(usuario: Usuario?) {
+        logado.value = usuario
+    }
+
     override fun observarUsuarioLogado(): Flow<Usuario?> = logado.asStateFlow()
     override fun observarUsuarioLogadoId(): Flow<Long?> = logado.map { it?.id }
     override fun obterUsuarioLogadoIdAtual(): Long? = logado.value?.id
@@ -156,6 +161,9 @@ class ThemeAndSettingsTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val usuarioA = Usuario(id = 1L, nome = "Ateliê A", email = "a@atelie.com")
+    private val usuarioB = Usuario(id = 2L, nome = "Ateliê B", email = "b@atelie.com")
+
     @Test
     fun `AppLayoutTheme fromId resolve todos os ids e retorna Ameixa e Rose como padrao`() {
         assertEquals(
@@ -176,67 +184,105 @@ class ThemeAndSettingsTest {
     }
 
     @Test
-    fun `ThemePreferences inicia com Ameixa e Rose e persiste tema selecionado entre reinicios`() {
-        val sharedPrefs = InMemorySharedPreferences()
+    fun `ThemePreferences isola tema por sessao de usuario e persiste entre reinicios`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val sharedPrefs = InMemorySharedPreferences()
+            val authRepository = StubAuthRepository(usuarioInicial = null)
 
-        // Instalação limpa -> padrão Ameixa & Rosé
-        val prefs1 = SharedPreferencesThemePreferences(sharedPrefs)
-        assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs1.temaAtual.value)
+            val prefs = SharedPreferencesThemePreferences(
+                prefs = sharedPrefs,
+                authRepository = authRepository,
+                scope = backgroundScope
+            )
 
-        // Altera para Botânico Esmeralda
-        prefs1.selecionarTema(AppLayoutTheme.BOTANICO_ESMERALDA)
-        assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, prefs1.temaAtual.value)
+            // Sem usuário autenticado -> padrão Ameixa & Rosé, seleção ignorada
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs.temaAtual.value)
+            prefs.selecionarTema(AppLayoutTheme.BOTANICO_ESMERALDA)
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs.temaAtual.value)
 
-        // Nova instância simulando reinício do app -> mantém Botânico Esmeralda
-        val prefs2 = SharedPreferencesThemePreferences(sharedPrefs)
-        assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, prefs2.temaAtual.value)
+            // Usuário A entra -> inicia no padrão e escolhe Botânico Esmeralda
+            authRepository.definirUsuario(usuarioA)
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs.temaAtual.value)
+            prefs.selecionarTema(AppLayoutTheme.BOTANICO_ESMERALDA)
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, prefs.temaAtual.value)
 
-        // Altera para Índigo Minimalista -> persiste
-        prefs2.selecionarTema(AppLayoutTheme.INDIGO_MINIMALISTA)
-        val prefs3 = SharedPreferencesThemePreferences(sharedPrefs)
-        assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, prefs3.temaAtual.value)
+            // Logout -> volta para padrão Ameixa & Rosé na tela de login
+            authRepository.sair()
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs.temaAtual.value)
 
-        // Valor corrompido nas preferências -> fallback seguro para Ameixa & Rosé
-        sharedPrefs.edit()
-            .putString(SharedPreferencesThemePreferences.KEY_LAYOUT_THEME, "corrompido")
-            .apply()
-        val prefs4 = SharedPreferencesThemePreferences(sharedPrefs)
-        assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs4.temaAtual.value)
-    }
+            // Usuário B entra -> inicia no padrão (não herda tema do Usuário A) e escolhe Índigo
+            authRepository.definirUsuario(usuarioB)
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefs.temaAtual.value)
+            prefs.selecionarTema(AppLayoutTheme.INDIGO_MINIMALISTA)
+            assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, prefs.temaAtual.value)
 
-    @Test
-    fun `ContaBackupViewModel reflete tema salvo e atualiza estado imediatamente ao trocar`() = runTest {
-        val sharedPrefs = InMemorySharedPreferences()
-        val themePreferences = SharedPreferencesThemePreferences(sharedPrefs)
-        val viewModel = ContaBackupViewModel(
-            authRepository = StubAuthRepository(
-                Usuario(id = 1L, nome = "Ateliê da Vivi", email = "vivi@atelie.com")
-            ),
-            backupService = FakeBackupService(),
-            themePreferences = themePreferences
-        )
+            // Volta para Usuário A -> restaura Botânico Esmeralda
+            authRepository.definirUsuario(usuarioA)
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, prefs.temaAtual.value)
 
-        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect()
+            // Nova instância simulando reinício do app com Usuário A logado -> mantém Botânico Esmeralda
+            val prefsAposReinicio = SharedPreferencesThemePreferences(
+                prefs = sharedPrefs,
+                authRepository = authRepository,
+                scope = backgroundScope
+            )
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, prefsAposReinicio.temaAtual.value)
+
+            // Valor corrompido para Usuário A -> fallback para Ameixa & Rosé sem afetar Usuário B
+            sharedPrefs.edit()
+                .putString(SharedPreferencesThemePreferences.chaveDoUsuario(usuarioA.id), "corrompido")
+                .apply()
+            val prefsComCorrupcao = SharedPreferencesThemePreferences(
+                prefs = sharedPrefs,
+                authRepository = authRepository,
+                scope = backgroundScope
+            )
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, prefsComCorrupcao.temaAtual.value)
+
+            authRepository.definirUsuario(usuarioB)
+            assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, prefsComCorrupcao.temaAtual.value)
         }
 
-        // Padrão inicial
-        assertEquals(AppLayoutTheme.AMEIXA_ROSE, viewModel.uiState.value.temaAtual)
+    @Test
+    fun `ContaBackupViewModel reflete tema da sessao e atualiza estado imediatamente ao trocar`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val sharedPrefs = InMemorySharedPreferences()
+            val authRepository = StubAuthRepository(usuarioInicial = usuarioA)
+            val themePreferences = SharedPreferencesThemePreferences(
+                prefs = sharedPrefs,
+                authRepository = authRepository,
+                scope = backgroundScope
+            )
+            val viewModel = ContaBackupViewModel(
+                authRepository = authRepository,
+                backupService = FakeBackupService(),
+                themePreferences = themePreferences
+            )
 
-        // Seleciona Botânico Esmeralda
-        viewModel.selecionarTema(AppLayoutTheme.BOTANICO_ESMERALDA)
-        assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, viewModel.uiState.value.temaAtual)
-        assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, themePreferences.temaAtual.value)
+            val collectJob = backgroundScope.launch {
+                viewModel.uiState.collect()
+            }
 
-        // Seleciona Índigo Minimalista
-        viewModel.selecionarTema(AppLayoutTheme.INDIGO_MINIMALISTA)
-        assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, viewModel.uiState.value.temaAtual)
-        assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, themePreferences.temaAtual.value)
+            // Padrão inicial da sessão do Usuário A
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, viewModel.uiState.value.temaAtual)
 
-        // Volta para Ameixa & Rosé
-        viewModel.selecionarTema(AppLayoutTheme.AMEIXA_ROSE)
-        assertEquals(AppLayoutTheme.AMEIXA_ROSE, viewModel.uiState.value.temaAtual)
+            // Seleciona Botânico Esmeralda
+            viewModel.selecionarTema(AppLayoutTheme.BOTANICO_ESMERALDA)
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, viewModel.uiState.value.temaAtual)
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, themePreferences.temaAtual.value)
 
-        collectJob.cancel()
-    }
+            // Troca de sessão para Usuário B -> UI reflete padrão Ameixa & Rosé do Usuário B
+            authRepository.definirUsuario(usuarioB)
+            assertEquals(AppLayoutTheme.AMEIXA_ROSE, viewModel.uiState.value.temaAtual)
+
+            // Usuário B seleciona Índigo Minimalista
+            viewModel.selecionarTema(AppLayoutTheme.INDIGO_MINIMALISTA)
+            assertEquals(AppLayoutTheme.INDIGO_MINIMALISTA, viewModel.uiState.value.temaAtual)
+
+            // Volta para Usuário A -> UI volta para Botânico Esmeralda
+            authRepository.definirUsuario(usuarioA)
+            assertEquals(AppLayoutTheme.BOTANICO_ESMERALDA, viewModel.uiState.value.temaAtual)
+
+            collectJob.cancel()
+        }
 }
