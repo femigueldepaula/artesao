@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.Flow
 interface PedidoDao {
 
     @Transaction
-    @Query("SELECT * FROM pedidos ORDER BY data_criacao_millis DESC")
-    fun observarTodosComDetalhes(): Flow<List<PedidoComDetalhes>>
+    @Query("SELECT * FROM pedidos WHERE usuario_id = :usuarioId ORDER BY data_criacao_millis DESC")
+    fun observarTodosComDetalhesPorUsuario(usuarioId: Long): Flow<List<PedidoComDetalhes>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun inserirPedido(pedido: PedidoEntity): Long
@@ -31,16 +31,17 @@ interface PedidoDao {
             observacoes = :observacoes,
             status = :status,
             data_entrega_prevista_millis = :dataEntregaPrevistaMillis
-        WHERE id = :pedidoId
+        WHERE id = :pedidoId AND usuario_id = :usuarioId
         """
     )
     suspend fun atualizarDadosPedido(
         pedidoId: Long,
+        usuarioId: Long,
         clienteId: Long,
         observacoes: String,
         status: StatusPedido,
         dataEntregaPrevistaMillis: Long?
-    )
+    ): Int
 
     @Query("DELETE FROM itens_pedido WHERE pedido_id = :pedidoId")
     suspend fun excluirItensPorPedido(pedidoId: Long)
@@ -59,27 +60,32 @@ interface PedidoDao {
     @Transaction
     suspend fun atualizarPedidoComItens(
         pedidoId: Long,
+        usuarioId: Long,
         clienteId: Long,
         observacoes: String,
         status: StatusPedido,
         dataEntregaPrevistaMillis: Long?,
         itens: List<ItemPedidoEntity>
     ) {
-        atualizarDadosPedido(
+        val atualizados = atualizarDadosPedido(
             pedidoId = pedidoId,
+            usuarioId = usuarioId,
             clienteId = clienteId,
             observacoes = observacoes,
             status = status,
             dataEntregaPrevistaMillis = dataEntregaPrevistaMillis
         )
+        if (atualizados <= 0) {
+            throw IllegalStateException("Pedido não encontrado para o usuário autenticado.")
+        }
         excluirItensPorPedido(pedidoId)
         val itensVinculados = itens.map { it.copy(id = 0L, pedidoId = pedidoId) }
         inserirItens(itensVinculados)
     }
 
-    @Query("UPDATE pedidos SET status = :novoStatus WHERE id = :pedidoId")
-    suspend fun atualizarStatus(pedidoId: Long, novoStatus: StatusPedido)
+    @Query("UPDATE pedidos SET status = :novoStatus WHERE id = :pedidoId AND usuario_id = :usuarioId")
+    suspend fun atualizarStatus(pedidoId: Long, usuarioId: Long, novoStatus: StatusPedido)
 
-    @Query("DELETE FROM pedidos WHERE id = :pedidoId")
-    suspend fun excluirPorId(pedidoId: Long)
+    @Query("DELETE FROM pedidos WHERE id = :pedidoId AND usuario_id = :usuarioId")
+    suspend fun excluirPorId(pedidoId: Long, usuarioId: Long)
 }

@@ -11,13 +11,15 @@ import com.artesao.app.domain.repository.AuthResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 class AuthRepositoryImpl(
     context: Context,
-    private val usuarioDao: UsuarioDao
+    private val usuarioDao: UsuarioDao,
+    private val vincularDadosOrfaosAoUsuario: suspend (Long) -> Unit = {}
 ) : AuthRepository {
 
     private val prefs: SharedPreferences =
@@ -34,6 +36,14 @@ class AuthRepositoryImpl(
                 usuarioDao.observarPorId(id).map { it?.toDomain() }
             }
         }
+
+    override fun observarUsuarioLogadoId(): Flow<Long?> =
+        observarUsuarioLogado()
+            .map { it?.id }
+            .distinctUntilChanged()
+
+    override fun obterUsuarioLogadoIdAtual(): Long? =
+        usuarioLogadoId.value.takeIf { it > 0L }
 
     override suspend fun temUsuarioCadastrado(): Boolean =
         usuarioDao.contarUsuarios() > 0
@@ -67,7 +77,11 @@ class AuthRepositoryImpl(
             senhaSalt = salt,
             dataCriacaoMillis = agora
         )
+        val eraPrimeiroUsuario = usuarioDao.contarUsuarios() == 0
         val novoId = usuarioDao.inserir(entity)
+        if (eraPrimeiroUsuario) {
+            vincularDadosOrfaosAoUsuario(novoId)
+        }
         salvarSessao(novoId)
         return AuthResult.Sucesso(entity.copy(id = novoId).toDomain())
     }

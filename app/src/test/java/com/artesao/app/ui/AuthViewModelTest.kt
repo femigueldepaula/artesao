@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +25,10 @@ private class FakeAuthRepository : AuthRepository {
     private var nextId = 1L
 
     override fun observarUsuarioLogado(): Flow<Usuario?> = logado.asStateFlow()
+
+    override fun observarUsuarioLogadoId(): Flow<Long?> = logado.map { it?.id }
+
+    override fun obterUsuarioLogadoIdAtual(): Long? = logado.value?.id
 
     override suspend fun temUsuarioCadastrado(): Boolean = usuarios.isNotEmpty()
 
@@ -159,5 +164,27 @@ class AuthViewModelTest {
         viewModel.enviarFormulario()
         assertNull(viewModel.uiState.value.erroMensagem)
         assertEquals("Ateliê da Vivi", viewModel.uiState.value.usuarioLogado?.nome)
+    }
+
+    @Test
+    fun `limpa formulario e retorna para modo login ao encerrar sessao externamente`() = runTest {
+        val repo = FakeAuthRepository()
+        val viewModel = AuthViewModel(repo)
+
+        viewModel.aoAlterarNome("Ateliê A")
+        viewModel.aoAlterarEmail("a@atelie.com")
+        viewModel.aoAlterarSenha("123456")
+        viewModel.aoAlterarConfirmarSenha("123456")
+        viewModel.enviarFormulario()
+        assertEquals("a@atelie.com", viewModel.uiState.value.usuarioLogado?.email)
+
+        // Simula saída via ContaBackupViewModel (authRepository.sair())
+        repo.sair()
+
+        assertNull(viewModel.uiState.value.usuarioLogado)
+        assertFalse(viewModel.uiState.value.modoCadastro)
+        assertEquals("", viewModel.uiState.value.nome)
+        assertEquals("", viewModel.uiState.value.email)
+        assertEquals("", viewModel.uiState.value.senha)
     }
 }

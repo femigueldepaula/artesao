@@ -28,20 +28,37 @@ class DefaultAppContainer(context: Context) : AppContainer {
         ArtesaoDatabase.getInstance(appContext)
     }
 
+    override val authRepository: AuthRepository by lazy {
+        AuthRepositoryImpl(
+            context = appContext,
+            usuarioDao = database.usuarioDao(),
+            vincularDadosOrfaosAoUsuario = { usuarioId ->
+                database.backupDao().vincularDadosOrfaosAoUsuario(usuarioId)
+            }
+        )
+    }
+
     override val clienteRepository: ClienteRepository by lazy {
-        ClienteRepositoryImpl(database.clienteDao())
+        ClienteRepositoryImpl(
+            clienteDao = database.clienteDao(),
+            authRepository = authRepository
+        )
     }
 
     override val produtoRepository: ProdutoRepository by lazy {
-        ProdutoRepositoryImpl(database.produtoDao())
+        ProdutoRepositoryImpl(
+            produtoDao = database.produtoDao(),
+            authRepository = authRepository
+        )
     }
 
     override val pedidoRepository: PedidoRepository by lazy {
-        PedidoRepositoryImpl(database.pedidoDao())
-    }
-
-    override val authRepository: AuthRepository by lazy {
-        AuthRepositoryImpl(appContext, database.usuarioDao())
+        PedidoRepositoryImpl(
+            pedidoDao = database.pedidoDao(),
+            clienteDao = database.clienteDao(),
+            produtoDao = database.produtoDao(),
+            authRepository = authRepository
+        )
     }
 
     override val backupManager: BackupManager by lazy {

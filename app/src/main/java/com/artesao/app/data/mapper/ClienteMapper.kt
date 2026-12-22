@@ -10,8 +10,9 @@ fun ClienteEntity.toDomain(): Cliente = Cliente(
     telefone = telefone
 )
 
-fun Cliente.toEntity(): ClienteEntity = ClienteEntity(
+fun Cliente.toEntity(usuarioId: Long): ClienteEntity = ClienteEntity(
     id = id,
+    usuarioId = usuarioId,
     nome = nome.trim(),
     endereco = endereco.trim(),
     telefone = telefone.trim()

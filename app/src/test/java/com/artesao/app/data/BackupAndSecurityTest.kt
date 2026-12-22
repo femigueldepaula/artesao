@@ -33,18 +33,40 @@ class BackupAndSecurityTest {
     @Test
     fun `backupJsonCodec preserva todas as tabelas, acentos, quebras de linha e nulls`() {
         val original = BackupPayload(
-            schemaVersion = 4,
+            schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
             geradoEmMillis = 1_766_100_000_000L,
             usuarioNome = "Ateliê da Vivi",
             usuarioEmail = "vivi@atelie.com",
             snapshot = BancoCompletoSnapshot(
                 clientes = listOf(
-                    ClienteEntity(1L, "Maria \"Mari\" Silva", "Rua das Flores, 123\nApto 4", "11999998888"),
-                    ClienteEntity(2L, "João", "", "11988887777")
+                    ClienteEntity(
+                        id = 1L,
+                        nome = "Maria \"Mari\" Silva",
+                        endereco = "Rua das Flores, 123\nApto 4",
+                        telefone = "11999998888"
+                    ),
+                    ClienteEntity(
+                        id = 2L,
+                        nome = "João",
+                        endereco = "",
+                        telefone = "11988887777"
+                    )
                 ),
                 produtos = listOf(
-                    ProdutoEntity(10L, "Guirlanda Papai Noel", "Natal, Feltro", 250.5, "Bordada à mão"),
-                    ProdutoEntity(11L, "Toalha de banho", "Toalhas", 80.0, "")
+                    ProdutoEntity(
+                        id = 10L,
+                        nome = "Guirlanda Papai Noel",
+                        categoria = "Natal, Feltro",
+                        precoUnitario = 250.5,
+                        descricao = "Bordada à mão"
+                    ),
+                    ProdutoEntity(
+                        id = 11L,
+                        nome = "Toalha de banho",
+                        categoria = "Toalhas",
+                        precoUnitario = 80.0,
+                        descricao = ""
+                    )
                 ),
                 pedidos = listOf(
                     PedidoEntity(
@@ -84,5 +106,35 @@ class BackupAndSecurityTest {
         assertEquals(original.snapshot.pedidos, decoded.snapshot.pedidos)
         assertEquals(original.snapshot.itensPedido, decoded.snapshot.itensPedido)
         assertNull(decoded.snapshot.pedidos[1].dataEntregaPrevistaMillis)
+    }
+
+    @Test
+    fun `backupJsonCodec decodifica backup legado versao 4 sem usuarioId`() {
+        val jsonLegado = """
+            {
+              "schemaVersion": 4,
+              "geradoEmMillis": 1766100000000,
+              "usuarioNome": "Conta Antiga",
+              "usuarioEmail": "antiga@atelie.com",
+              "clientes": [
+                {"id": 1, "nome": "Ana", "endereco": "Centro", "telefone": "11999990000"}
+              ],
+              "produtos": [
+                {"id": 2, "nome": "Toalha", "categoria": "Toalhas", "precoUnitario": 50.0, "descricao": ""}
+              ],
+              "pedidos": [
+                {"id": 3, "clienteId": 1, "observacoes": "", "status": "EM_PRODUCAO", "dataEntregaPrevistaMillis": null, "dataCriacaoMillis": 1766090000000}
+              ],
+              "itensPedido": [
+                {"id": 4, "pedidoId": 3, "produtoId": 2, "quantidade": 2, "precoUnitarioRegistrado": 50.0}
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = BackupJsonCodec.decode(jsonLegado)
+        assertEquals(4, decoded.schemaVersion)
+        assertEquals(1, decoded.snapshot.clientes.size)
+        assertNull(decoded.snapshot.clientes.first().usuarioId)
+        assertEquals(StatusPedido.EM_PREPARACAO, decoded.snapshot.pedidos.first().status)
     }
 }

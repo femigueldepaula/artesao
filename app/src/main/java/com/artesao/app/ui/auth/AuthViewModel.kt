@@ -24,11 +24,27 @@ class AuthViewModel(
 
             authRepository.observarUsuarioLogado().collect { usuario ->
                 _uiState.update { atual ->
-                    atual.copy(
-                        carregandoSessao = false,
-                        usuarioLogado = usuario,
-                        processando = false
-                    )
+                    val acabouDeSair = usuario == null && atual.usuarioLogado != null
+                    if (acabouDeSair) {
+                        atual.copy(
+                            carregandoSessao = false,
+                            usuarioLogado = null,
+                            modoCadastro = false,
+                            nome = "",
+                            email = "",
+                            senha = "",
+                            confirmarSenha = "",
+                            erroMensagem = null,
+                            sucessoMensagem = null,
+                            processando = false
+                        )
+                    } else {
+                        atual.copy(
+                            carregandoSessao = false,
+                            usuarioLogado = usuario,
+                            processando = false
+                        )
+                    }
                 }
             }
         }

@@ -1,22 +1,40 @@
 package com.artesao.app.data.repository
 
+import com.artesao.app.data.local.dao.ClienteDao
 import com.artesao.app.data.local.dao.PedidoDao
+import com.artesao.app.data.local.dao.ProdutoDao
 import com.artesao.app.data.local.entity.ItemPedidoEntity
 import com.artesao.app.data.local.entity.PedidoEntity
 import com.artesao.app.data.mapper.toDomain
 import com.artesao.app.domain.model.NovoItemPedido
 import com.artesao.app.domain.model.Pedido
 import com.artesao.app.domain.model.StatusPedido
+import com.artesao.app.domain.repository.AuthRepository
 import com.artesao.app.domain.repository.PedidoRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 class PedidoRepositoryImpl(
-    private val pedidoDao: PedidoDao
+    private val pedidoDao: PedidoDao,
+    private val clienteDao: ClienteDao,
+    private val produtoDao: ProdutoDao,
+    private val authRepository: AuthRepository
 ) : PedidoRepository {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observarTodos(): Flow<List<Pedido>> =
-        pedidoDao.observarTodosComDetalhes().map { lista -> lista.map { it.toDomain() } }
+        authRepository.observarUsuarioLogadoId().flatMapLatest { usuarioId ->
+            if (usuarioId == null) {
+                flowOf(emptyList())
+            } else {
+                pedidoDao.observarTodosComDetalhesPorUsuario(usuarioId).map { lista ->
+                    lista.map { it.toDomain() }
+                }
+            }
+        }
 
     override suspend fun criarPedido(
         clienteId: Long,
@@ -25,8 +43,11 @@ class PedidoRepositoryImpl(
         dataEntregaPrevistaMillis: Long?
     ): Long {
         require(itens.isNotEmpty()) { "Um pedido precisa ter pelo menos um item." }
+        val usuarioId = exigirUsuarioLogadoId()
+        validarPertencimento(usuarioId, clienteId, itens)
 
         val pedidoEntity = PedidoEntity(
+            usuarioId = usuarioId,
             clienteId = clienteId,
             observacoes = observacoes.trim(),
             status = StatusPedido.PENDENTE,
@@ -53,6 +74,8 @@ class PedidoRepositoryImpl(
         dataEntregaPrevistaMillis: Long?
     ) {
         require(itens.isNotEmpty()) { "Um pedido precisa ter pelo menos um item." }
+        val usuarioId = exigirUsuarioLogadoId()
+        validarPertencimento(usuarioId, clienteId, itens)
 
         val itensEntities = itens.map { item ->
             ItemPedidoEntity(
@@ -64,6 +87,7 @@ class PedidoRepositoryImpl(
         }
         pedidoDao.atualizarPedidoComItens(
             pedidoId = pedidoId,
+            usuarioId = usuarioId,
             clienteId = clienteId,
             observacoes = observacoes.trim(),
             status = status,
@@ -73,10 +97,32 @@ class PedidoRepositoryImpl(
     }
 
     override suspend fun atualizarStatus(pedidoId: Long, novoStatus: StatusPedido) {
-        pedidoDao.atualizarStatus(pedidoId, novoStatus)
+        val usuarioId = exigirUsuarioLogadoId()
+        pedidoDao.atualizarStatus(pedidoId, usuarioId, novoStatus)
     }
 
     override suspend fun excluir(pedidoId: Long) {
-        pedidoDao.excluirPorId(pedidoId)
+        val usuarioId = exigirUsuarioLogadoId()
+        pedidoDao.excluirPorId(pedidoId, usuarioId)
     }
+
+    private suspend fun validarPertencimento(
+        usuarioId: Long,
+        clienteId: Long,
+        itens: List<NovoItemPedido>
+    ) {
+        requireNotNull(clienteDao.buscarPorId(clienteId, usuarioId)) {
+            "Cliente não pertence ao usuário autenticado."
+        }
+        val produtosDistintos = itens.map { it.produtoId }.distinct()
+        for (produtoId in produtosDistintos) {
+            requireNotNull(produtoDao.buscarPorId(produtoId, usuarioId)) {
+                "Produto não pertence ao usuário autenticado."
+            }
+        }
+    }
+
+    private fun exigirUsuarioLogadoId(): Long =
+        authRepository.obterUsuarioLogadoIdAtual()
+            ?: throw IllegalStateException("Nenhum usuário autenticado.")
 }

@@ -22,6 +22,9 @@ interface UsuarioDao {
     @Query("SELECT COUNT(*) FROM usuarios")
     suspend fun contarUsuarios(): Int
 
+    @Query("SELECT id FROM usuarios ORDER BY id ASC LIMIT 1")
+    suspend fun buscarPrimeiroUsuarioId(): Long?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun inserir(usuario: UsuarioEntity): Long
 

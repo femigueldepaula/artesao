@@ -10,6 +10,8 @@ sealed interface AuthResult {
 
 interface AuthRepository {
     fun observarUsuarioLogado(): Flow<Usuario?>
+    fun observarUsuarioLogadoId(): Flow<Long?>
+    fun obterUsuarioLogadoIdAtual(): Long?
     suspend fun temUsuarioCadastrado(): Boolean
     suspend fun cadastrar(nome: String, email: String, senha: String): AuthResult
     suspend fun entrar(email: String, senha: String): AuthResult

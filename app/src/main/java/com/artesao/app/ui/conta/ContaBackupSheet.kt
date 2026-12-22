@@ -59,7 +59,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,14 +108,8 @@ fun ContaBackupSheet(
 
     val emailEfetivo = uiState.resumo.emailBackupConfigurado
         .ifBlank { uiState.usuario?.email.orEmpty() }
-    var emailInput by remember { mutableStateOf(emailEfetivo) }
-
-    LaunchedEffect(uiState.resumo.emailBackupConfigurado, uiState.usuario?.email) {
-        val atualizado = uiState.resumo.emailBackupConfigurado
-            .ifBlank { uiState.usuario?.email.orEmpty() }
-        if (emailInput.isBlank() && atualizado.isNotBlank()) {
-            emailInput = atualizado
-        }
+    var emailInput by remember(uiState.usuario?.id, uiState.resumo.emailBackupConfigurado) {
+        mutableStateOf(emailEfetivo)
     }
 
     fun mostrarAviso(mensagem: String) {
@@ -803,7 +796,7 @@ fun ContaBackupSheet(
             title = { Text("Restaurar backup?") },
             text = {
                 Text(
-                    "Os clientes, produtos e pedidos atuais serão substituídos pela versão salva em ${formatarDataHora(snap.dataMillis)}."
+                    "Os clientes, produtos e pedidos desta conta serão substituídos pela versão salva em ${formatarDataHora(snap.dataMillis)}."
                 )
             },
             confirmButton = {
@@ -831,7 +824,7 @@ fun ContaBackupSheet(
             title = { Text("Restaurar arquivo selecionado?") },
             text = {
                 Text(
-                    "Os clientes, produtos e pedidos atuais serão substituídos pelos dados do arquivo de backup escolhido."
+                    "Os clientes, produtos e pedidos desta conta serão substituídos pelos dados do arquivo de backup escolhido."
                 )
             },
             confirmButton = {

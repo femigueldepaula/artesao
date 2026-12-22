@@ -11,8 +11,9 @@ fun ProdutoEntity.toDomain(): Produto = Produto(
     descricao = descricao
 )
 
-fun Produto.toEntity(): ProdutoEntity = ProdutoEntity(
+fun Produto.toEntity(usuarioId: Long): ProdutoEntity = ProdutoEntity(
     id = id,
+    usuarioId = usuarioId,
     nome = nome.trim(),
     categoria = categoria.trim(),
     precoUnitario = precoUnitario,

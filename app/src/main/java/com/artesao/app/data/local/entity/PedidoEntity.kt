@@ -15,15 +15,24 @@ import com.artesao.app.domain.model.StatusPedido
             parentColumns = ["id"],
             childColumns = ["cliente_id"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = UsuarioEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["usuario_id"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
-        Index(value = ["cliente_id"])
+        Index(value = ["cliente_id"]),
+        Index(value = ["usuario_id"])
     ]
 )
 data class PedidoEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
+    @ColumnInfo(name = "usuario_id")
+    val usuarioId: Long? = null,
     @ColumnInfo(name = "cliente_id")
     val clienteId: Long,
     val observacoes: String,

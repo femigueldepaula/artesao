@@ -26,7 +26,7 @@ import com.artesao.app.data.local.entity.UsuarioEntity
         ItemPedidoEntity::class,
         UsuarioEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -138,6 +138,40 @@ abstract class ArtesaoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE clientes ADD COLUMN usuario_id INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE CASCADE"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_clientes_usuario_id ON clientes (usuario_id)"
+                )
+                db.execSQL(
+                    "UPDATE clientes SET usuario_id = (SELECT id FROM usuarios ORDER BY id ASC LIMIT 1) WHERE usuario_id IS NULL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE produtos ADD COLUMN usuario_id INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE CASCADE"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_produtos_usuario_id ON produtos (usuario_id)"
+                )
+                db.execSQL(
+                    "UPDATE produtos SET usuario_id = (SELECT id FROM usuarios ORDER BY id ASC LIMIT 1) WHERE usuario_id IS NULL"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE pedidos ADD COLUMN usuario_id INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE CASCADE"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_pedidos_usuario_id ON pedidos (usuario_id)"
+                )
+                db.execSQL(
+                    "UPDATE pedidos SET usuario_id = (SELECT id FROM usuarios ORDER BY id ASC LIMIT 1) WHERE usuario_id IS NULL"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: ArtesaoDatabase? = null
 
@@ -148,7 +182,7 @@ abstract class ArtesaoDatabase : RoomDatabase() {
                     ArtesaoDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -15,7 +15,7 @@ data class BackupPayload(
     val snapshot: BancoCompletoSnapshot
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 5
     }
 }
 
